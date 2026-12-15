@@ -25,3 +25,18 @@ button { cursor:pointer; }
 @media(max-width:1050px){.week-grid{overflow-x:auto;grid-template-columns:repeat(5,210px)}.hero{grid-template-columns:1fr}.cart-locations{grid-template-columns:1fr 1fr}.schedule-toolbar{align-items:flex-start;flex-direction:column}.toolbar-actions{justify-content:flex-start}.how-it-works{grid-template-columns:1fr;gap:30px}}
 @media(max-width:650px){.site-header{height:auto;padding:10px 18px}.brand small,.user-badge span:not(.avatar),.text-button{display:none}.hero{padding:24px 20px;gap:18px;min-height:0}.cart-locations,.reminder-grid{grid-template-columns:1fr}.hero h1{font-size:36px}.schedule-shell{padding:28px 12px 40px}.reserve-button{order:-1}.mine-toggle{width:100%}.legend{align-items:flex-start;flex-direction:column;padding-left:5px}.reminders{padding:50px 20px}.reminders-heading{text-align:left}.reminders-heading h2{font-size:32px}.how-it-works{padding:50px 22px}.two-fields{grid-template-columns:1fr}.reservation-summary{gap:8px;align-items:flex-start;flex-direction:column}.booking-modal{padding:27px 20px}.weekday-pills button{padding:8px 10px}}
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+.manage-reservation {
+  position: fixed;
+  inset: 0;
+  width: min(620px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  margin: auto;
+  overflow: auto;
+  color: var(--ink);
+}
+.manage-reservation::backdrop { background: rgba(4, 35, 29, .64); }
+.manage-reservation .modal-actions { flex-wrap: wrap; }
+.manage-reservation .reserve-button { order: initial; }
+.manage-reservation .danger-button { color: #9b2f1f; }
+.manage-reservation button:disabled { cursor: wait; opacity: .6; }

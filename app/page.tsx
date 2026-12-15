@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   collection,
-  deleteDoc,
   doc,
   onSnapshot,
   query,
@@ -18,6 +17,8 @@ import {
   type User,
 } from "firebase/auth";
 import { auth, db, firebaseReady } from "./lib/firebase";
+import { ManageReservation } from "./manage-reservation";
+import type { Booking, Cart } from "./lib/reservation-management";
 import {
   addDays,
   formatDate,
@@ -26,21 +27,6 @@ import {
   isBookableDate,
   toISODate,
 } from "./lib/school-calendar";
-
-type Cart = "Cart #1" | "Cart #2";
-
-type Booking = {
-  id: string;
-  date: string;
-  period: number;
-  cart: Cart;
-  room: string;
-  teacherName: string;
-  teacherEmail: string;
-  ownerUid: string;
-  createdAt: string;
-  seriesId?: string;
-};
 
 const carts: { name: Cart; home: string; accent: string }[] = [
   { name: "Cart #1", home: "Behind Room 245", accent: "green" },
@@ -92,6 +78,8 @@ export default function Home() {
     cart: Cart;
   } | null>(null);
   const [mineOnly, setMineOnly] = useState(false);
+  const [managedBooking, setManagedBooking] = useState<Booking | null>(null);
+  const [managementNotice, setManagementNotice] = useState("");
 
   const weekDates = useMemo(
     () => Array.from({ length: 5 }, (_, index) => addDays(weekStart, index)),
@@ -99,11 +87,12 @@ export default function Home() {
   );
 
   useEffect(() => {
-    if (!firebaseReady || !auth) return;
-    return onAuthStateChanged(auth, (nextUser) => {
+    const currentAuth = auth;
+    if (!firebaseReady || !currentAuth) return;
+    return onAuthStateChanged(currentAuth, (nextUser) => {
       if (nextUser?.email && !nextUser.email.toLowerCase().endsWith("@d211.org")) {
         setAuthError("Please sign in with your @d211.org school account.");
-        void signOut(auth);
+        void signOut(currentAuth);
         setUser(null);
       } else {
         setUser(nextUser);
@@ -141,13 +130,6 @@ export default function Home() {
   function openBooking(date: string, period: number, cart: Cart) {
     setSelectedSlot({ date, period, cart });
     setModalOpen(true);
-  }
-
-  async function removeBooking(booking: Booking) {
-    if (!db || !user || booking.ownerUid !== user.uid) return;
-    if (window.confirm(`Cancel ${booking.cart} for ${formatDate(booking.date)} · Period ${booking.period}?`)) {
-      await deleteDoc(doc(db, "bookings", booking.id));
-    }
   }
 
   const visibleBookings = mineOnly && user
@@ -222,6 +204,7 @@ export default function Home() {
         </div>
 
         {authError && <div className="notice error" role="alert">{authError}</div>}
+        {managementNotice && user && <p className="notice" role="status">{managementNotice}</p>}
         {!firebaseReady && (
           <div className="notice preview">Interactive preview: sample reservations are shown. Add the school Firebase settings to turn on Google sign-in and live reservations.</div>
         )}
@@ -258,8 +241,14 @@ export default function Home() {
                           <button
                             key={cart.name}
                             className={`slot booked ${cart.accent}`}
-                            onClick={() => booking.ownerUid === user?.uid && removeBooking(booking)}
-                            title={booking.ownerUid === user?.uid ? "Click to cancel your reservation" : `${booking.teacherName} · Room ${booking.room}`}
+                            type="button"
+                            onClick={() => {
+                              if (booking.ownerUid !== user?.uid) return;
+                              setManagementNotice("");
+                              setManagedBooking(booking);
+                            }}
+                            title={booking.ownerUid === user?.uid ? "Manage your reservation" : `${booking.teacherName} · Room ${booking.room}`}
+                            aria-label={booking.ownerUid === user?.uid ? `Manage ${booking.cart}, ${formatDate(booking.date)}, period ${booking.period}, room ${booking.room}` : undefined}
                           >
                             <strong>{booking.teacherName.split(" ")[0]}</strong>
                             <small>Rm {booking.room}</small>
@@ -281,6 +270,7 @@ export default function Home() {
           <span><i className="legend-dot green" />Cart #1</span>
           <span><i className="legend-dot gold" />Cart #2</span>
           <span><i className="legend-box" />Reserved — room shows where to find it</span>
+          {user && <span>Select your booking to change the room or cancel.</span>}
         </div>
       </section>
 
@@ -328,6 +318,18 @@ export default function Home() {
           onPreviewSave={(created) => {
             setBookings((current) => [...current, ...created]);
             setModalOpen(false);
+          }}
+        />
+      )}
+      {db && user && managedBooking?.ownerUid === user.uid && (
+        <ManageReservation
+          db={db}
+          booking={managedBooking}
+          ownerUid={user.uid}
+          onClose={() => setManagedBooking(null)}
+          onComplete={(message) => {
+            setManagementNotice(message);
+            setManagedBooking(null);
           }}
         />
       )}
@@ -415,13 +417,14 @@ function BookingModal({ initial, user, existing, onClose, onPreviewSave }: {
     }));
 
     try {
-      if (db && user) {
+      const bookingDb = db;
+      if (bookingDb && user) {
         // Firestore transactions have a write limit, so very large year-long
         // multi-period series are committed in safe, conflict-checked groups.
         for (let offset = 0; offset < created.length; offset += 400) {
           const group = created.slice(offset, offset + 400);
-          await runTransaction(db, async (transaction) => {
-            const refs = group.map((item) => doc(db, "bookings", item.id));
+          const refs = group.map((item) => doc(bookingDb, "bookings", item.id));
+          await runTransaction(bookingDb, async (transaction) => {
             const snapshots = await Promise.all(refs.map((ref) => transaction.get(ref)));
             if (snapshots.some((snapshot) => snapshot.exists())) throw new Error("One of these slots was just reserved by another teacher. Refresh and try again.");
             refs.forEach((ref, index) => transaction.set(ref, group[index]));
