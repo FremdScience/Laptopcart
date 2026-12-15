@@ -215,7 +215,7 @@ export default function Home() {
             <button className="today-button" onClick={() => setWeekStart(getMonday(new Date()))}>This week</button>
             <button className="nav-button" onClick={() => setWeekStart(addDays(weekStart, 7))} aria-label="Next week">›</button>
             <button className="reserve-button" onClick={() => {
-              setSelectedSlot({ date: toISODate(weekDates[0]), period: 1, cart: "Cart #1" });
+              setSelectedSlot({ date: toISODate(new Date()), period: 1, cart: "Cart #1" });
               setModalOpen(true);
             }}>+ Reserve carts</button>
           </div>
@@ -448,7 +448,7 @@ function BookingModal({ initial, user, existing, onClose, onPreviewSave }: {
         <form onSubmit={save}>
           <div className="two-fields">
             <label>Teacher name<input value={teacherName} onChange={(event) => setTeacherName(event.target.value)} placeholder="First and last name" maxLength={100} autoFocus /></label>
-            <label>Cart<select value={cart} onChange={(event) => setCart(event.target.value as Cart)}>{carts.map((item) => <option key={item.name}>{item.name}</option>)}</select></label>
+            <label>Cart<select value={cart} onChange={(event) => setCart(event.target.value as Cart)}>{carts.map((item) => <option key={item.name} value={item.name}>{item.name} — {item.home}</option>)}</select></label>
           </div>
           <label>Room where you’ll use the cart<input value={room} onChange={(event) => setRoom(event.target.value)} placeholder="Example: 250" maxLength={12} /></label>
           <fieldset>
